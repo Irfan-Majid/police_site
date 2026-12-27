@@ -1,3 +1,6 @@
 # Large archives / dumps (exceed GitHub's 100 MB file limit)
 *.zip
-*.sql
+*.rar
+
+# Full DB dump (279 MB, over GitHub limit)
+chattogr_chattogram.sql

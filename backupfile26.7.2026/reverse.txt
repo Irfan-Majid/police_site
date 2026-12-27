@@ -1,0 +1,495 @@
+REVERSE THE CHANGES FROM chat-history-2026-10-24.txt
+Project folder on this PC:
+    C:\Users\irfan\Desktop\website\backupfile26.7.2026
+
+Server folder, only if you already uploaded the changed files:
+    /home/chattogramdev/public_html/
+
+Do the steps in order. Finish one step, then go to the next.
+Do not change any file that is not named in a step.
+No folders need to be deleted. None were created.
+
+After the local files are restored, do Step 14 so the server matches this PC.
+
+
+================================================================================
+STEP 1 — Delete the new fallback controller
+================================================================================
+
+File to delete:
+    protected\controllers\SiteController.php
+
+This file did not exist before the chat. Delete the whole file.
+Do not delete:
+    protected\controllers\front\SiteController.php
+    protected\controllers\back\SiteController.php
+
+
+================================================================================
+STEP 2 — Delete the new PHP setting file
+================================================================================
+
+File to delete:
+    .user.ini
+
+It is in the project root, next to index.php.
+The whole file is one line that was added in this chat:
+
+    error_reporting = E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED
+
+Delete the whole file.
+
+
+================================================================================
+STEP 3 — Put index.php back
+================================================================================
+
+File:
+    index.php
+
+Delete these two lines from the top of the file:
+
+    // PHP 8.1+ deprecations in Yii 1 must not become Error 500 pages.
+    error_reporting(E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED);
+
+Leave a blank line after <?php, then the old comment.
+The start of the file must look like this again:
+
+    <?php
+
+    // change the following paths if necessary
+    $yii = dirname(__FILE__) . '/framework/yii.php';
+    $config = dirname(__FILE__) . '/protected/config/front.php';
+
+Do not change the rest of index.php.
+Do not change admin.php. It was not edited.
+
+
+================================================================================
+STEP 4 — Put WebApplicationEndBehavior.php back
+================================================================================
+
+File:
+    protected\components\WebApplicationEndBehavior.php
+
+Find the function changeModulePaths that starts near line 40.
+Replace the whole function with the old one.
+
+Delete this:
+
+    protected function changeModulePaths($event) {
+        $sender = $event->sender;
+        $controllerPath = $sender->getBasePath() . DIRECTORY_SEPARATOR . 'controllers' . DIRECTORY_SEPARATOR . $this->_endName;
+        $sender->setControllerPath($controllerPath);
+
+        $theme = $sender->getTheme();
+        if ($theme !== null) {
+            $sender->setViewPath($theme->getBasePath() . DIRECTORY_SEPARATOR . 'views');
+        } else {
+            $sender->setViewPath($sender->getBasePath() . DIRECTORY_SEPARATOR . 'views' . DIRECTORY_SEPARATOR . $this->_endName);
+        }
+    }
+
+Put this back:
+
+    protected function changeModulePaths($event) {
+        $event->sender->controllerPath .= DIRECTORY_SEPARATOR . $this->_endName;
+
+        if ($event->sender->theme !== null) {
+            $event->sender->viewPath = $event->sender->theme->basePath . DIRECTORY_SEPARATOR . 'views';
+        } else {
+            $event->sender->viewPath .= DIRECTORY_SEPARATOR . $this->_endName;
+        }
+    }
+
+Leave the commented-out older copy above it. That comment was already in the file before this chat.
+
+
+================================================================================
+STEP 5 — Put Controller.php back
+================================================================================
+
+File:
+    protected\components\Controller.php
+
+5a. Replace init() and delete isErrorRequest().
+
+Delete this:
+
+    public function init() {
+        $this->bodyClass = '';
+        if (!$this->isErrorRequest()) {
+            $this->statistics();
+        }
+    }
+
+    protected function isErrorRequest() {
+        $handler = Yii::app()->getErrorHandler();
+        return $handler !== null && $handler->getError() !== null;
+    }
+
+Put this back:
+
+    public function init() {
+        $this->bodyClass = '';
+        $this->statistics();
+    }
+
+5b. Replace statistics().
+
+Delete the whole statistics() function that starts with try { and ends with the catch block.
+
+Put this back:
+
+    public function statistics() {
+        $model = new Visitor;
+        $model->user_type = 0;
+        $model->user_id = Yii::app()->user->id;
+        $model->user_name = Yii::app()->user->name;
+        $model->server_time = new CDbExpression('NOW()');
+        $model->page_title = $this->pageTitle;
+        $model->page_link = Yii::app()->request->url;
+        $model->browser = null;
+        $model->browser = '';
+        $model->visitor_ip = $_SERVER['REMOTE_ADDR'];
+        $model->save();
+    }
+
+
+================================================================================
+STEP 6 — Put BackEndController.php back
+================================================================================
+
+File:
+    protected\components\BackEndController.php
+
+6a. In init(), delete these four lines from the start of the function:
+
+        $handler = Yii::app()->getErrorHandler();
+        if ($handler !== null && $handler->getError() !== null) {
+            return;
+        }
+
+init() must start again with the user_type check:
+
+    public function init() {
+        if (isset(Yii::app()->user->user_type)) {
+            if (Yii::app()->user->user_type == 0) {
+                Yii::app()->user->setFlash('error', 'Invalid request! Please do not repeat this request again!!!!!');
+                $this->redirect('http://' . $_SERVER["SERVER_NAME"]);
+            }
+        }
+        $this->statistics();
+    }
+
+6b. In statistics(), put the save back outside try/catch.
+
+Delete this:
+
+        $model->visitor_ip = isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '';
+        try {
+            $model->save();
+        } catch (Exception $e) {
+            Yii::log($e->getMessage(), CLogger::LEVEL_WARNING, 'application.visitor');
+        }
+
+Put this back:
+
+        $model->browser = null;
+        $model->visitor_ip = $_SERVER['REMOTE_ADDR'];
+        $model->save();
+
+Keep the line $model->browser = null; only once. It is already above the visitor_ip line. Do not add a second $model->browser = null; if one is already there.
+
+
+================================================================================
+STEP 7 — Put the public SiteController back
+================================================================================
+
+File:
+    protected\controllers\front\SiteController.php
+
+7a. In filters(), change this line:
+
+        'accessControl - error', // error page must stay reachable when another action fails
+
+back to:
+
+            'accessControl', // perform access control for CRUD operations
+
+7b. In accessRules(), change this line:
+
+                'actions' => array('index', 'view', 'contact', 'login', 'captcha', 'noaccess', 'error'),
+
+back to:
+
+                'actions' => array('index', 'view', 'contact', 'login', 'captcha', 'noaccess'),
+
+7c. In actionError(), change this:
+
+            else {
+                $this->layout = false;
+                $this->render('error', $error);
+            }
+
+back to:
+
+            else
+                $this->render('error', $error);
+
+
+================================================================================
+STEP 8 — Put the admin SiteController back
+================================================================================
+
+File:
+    protected\controllers\back\SiteController.php
+
+8a. In filters(), change:
+
+            'accessControl - error', // error page must stay reachable when another action fails
+
+back to:
+
+            'accessControl', // perform access control for CRUD operations
+
+8b. In accessRules(), change:
+
+                'actions' => array('view', 'contact', 'login', 'captcha', 'noaccess', 'error'),
+
+back to:
+
+                'actions' => array('view', 'contact', 'login', 'captcha', 'noaccess'),
+
+8c. In actionError(), change this:
+
+            else {
+                $this->layout = false;
+                $this->render('error', $error);
+            }
+
+back to:
+
+            else
+                $this->render('error', $error);
+
+
+================================================================================
+STEP 9 — Put Content.php back
+================================================================================
+
+File:
+    protected\models\Content.php
+
+9a. In get_picture(), delete these three lines:
+
+        if ($value === null) {
+            return '';
+        }
+
+The function must go straight from findByAttributes to $filePath again:
+
+    public static function get_picture($id, $class = 'img-responsive') {
+        $value = Content::model()->findByAttributes(array('id' => $id));
+        $filePath = Yii::app()->basePath . '/../uploads/content/' . $value->image;
+
+9b. In get_picture_content(), delete the same three lines:
+
+        if ($value === null) {
+            return '';
+        }
+
+It must look like this again:
+
+    public static function get_picture_content($id, $class = 'img-responsive') {
+        $value = Content::model()->findByAttributes(array('id' => $id));
+        $filePath = Yii::app()->basePath . '/../uploads/content/' . $value->image;
+
+
+================================================================================
+STEP 10 — Put Banner.php back
+================================================================================
+
+File:
+    protected\models\Banner.php
+
+In get_picture(), replace the new lookup with the old one.
+
+Delete this:
+
+        $value = Banner::model()->findByPk((int) $id);
+        if ($value === null) {
+            return;
+        }
+        $filePath = Yii::app()->basePath . '/../uploads/banner/' . $value['banner'];
+
+Put this back:
+
+        $value = Banner::model()->find('id=' . $id);
+        $filePath = Yii::app()->basePath . '/../uploads/banner/' . $value['banner'];
+
+Leave the rest of get_picture() as it is.
+
+
+================================================================================
+STEP 11 — Remove the PHP 8.1 lines from the framework class files
+================================================================================
+
+In each file below, delete every line that is only:
+
+    #[\ReturnTypeWillChange]
+
+Do not delete the function under it. Do not change anything else in the file.
+
+There are 77 of these lines in total.
+
+11.1  framework\collections\CList.php
+      Delete the attribute above: getIterator, count, offsetExists, offsetGet, offsetSet, offsetUnset
+      Line numbers before deletion: 88, 99, 303, 316, 328, 345
+
+11.2  framework\collections\CMap.php
+      Same six methods: getIterator, count, offsetExists, offsetGet, offsetSet, offsetUnset
+
+11.3  framework\collections\CStack.php
+      getIterator, count
+
+11.4  framework\collections\CQueue.php
+      getIterator, count
+
+11.5  framework\collections\CListIterator.php
+      rewind, key, current, next, valid
+
+11.6  framework\collections\CMapIterator.php
+      rewind, key, current, next, valid
+
+11.7  framework\collections\CStackIterator.php
+      rewind, key, current, next, valid
+
+11.8  framework\collections\CQueueIterator.php
+      rewind, key, current, next, valid
+
+11.9  framework\base\CModel.php
+      getIterator, offsetExists, offsetGet, offsetSet, offsetUnset
+
+11.10 framework\web\CHttpSession.php
+      getIterator, count, offsetExists, offsetGet, offsetSet, offsetUnset
+
+11.11 framework\web\CHttpSessionIterator.php
+      rewind, key, current, next, valid
+
+11.12 framework\web\form\CForm.php
+      offsetExists, offsetGet, offsetSet, offsetUnset
+
+11.13 framework\web\CDataProviderIterator.php
+      current, key, next, rewind, valid, count
+
+11.14 framework\caching\CCache.php
+      offsetExists, offsetGet, offsetSet, offsetUnset
+
+11.15 framework\caching\CDummyCache.php
+      offsetExists, offsetGet, offsetSet, offsetUnset
+
+11.16 framework\db\CDbDataReader.php
+      count, rewind, key, current, next, valid
+
+11.17 framework\db\ar\CActiveRecord.php
+      offsetExists only
+      Do not touch CActiveRecord::count(). That method was not changed.
+
+Quick check after this step: search the framework folder for ReturnTypeWillChange.
+The class files above should have no matches. framework\yiilite.php will still have matches until Step 12.
+
+
+================================================================================
+STEP 12 — Remove the PHP 8.1 lines from yiilite.php
+================================================================================
+
+File:
+    framework\yiilite.php
+
+Delete every line that is only:
+
+    #[\ReturnTypeWillChange]
+
+There are 30 of these lines.
+Do not delete the function under each one.
+
+Known getIterator spots after the edit, so you can confirm they are gone:
+    about line 1903  CMap::getIterator
+    about line 4465  CHttpSession::getIterator
+    about line 6203  CList::getIterator
+    about line 6857  CModel::getIterator
+
+After deletion, a search of the whole project for ReturnTypeWillChange should find nothing.
+
+
+================================================================================
+STEP 13 — Check the local project
+================================================================================
+
+These files must NOT exist:
+    protected\controllers\SiteController.php
+    .user.ini
+
+index.php must NOT contain:
+    error_reporting(E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED);
+
+A project search for this text must find nothing:
+    ReturnTypeWillChange
+
+These files were never changed, so leave them alone:
+    admin.php
+    protected\config\front.php
+    protected\config\back.php
+    protected\config\main.php
+    protected\config\database.php
+    themes\default\views\site\error.php
+    protected\runtime\application.log
+    chat-history-2026-10-24.txt
+    this reverse.txt file
+
+
+================================================================================
+STEP 14 — Put the same restored files on the server
+================================================================================
+
+Skip this step if you never uploaded anything to /home/chattogramdev/public_html/.
+
+If you did upload, the server still has the new code until you replace it.
+
+14a. On the server, delete these two files if they are there:
+    /home/chattogramdev/public_html/protected/controllers/SiteController.php
+    /home/chattogramdev/public_html/.user.ini
+
+14b. Upload the restored copies from this PC over the server copies:
+
+    index.php
+    framework\yiilite.php
+    framework\collections\   (the whole folder is enough)
+    framework\base\CModel.php
+    framework\web\CHttpSession.php
+    framework\web\CHttpSessionIterator.php
+    framework\web\CDataProviderIterator.php
+    framework\web\form\CForm.php
+    framework\caching\CCache.php
+    framework\caching\CDummyCache.php
+    framework\db\CDbDataReader.php
+    framework\db\ar\CActiveRecord.php
+    protected\components\WebApplicationEndBehavior.php
+    protected\components\Controller.php
+    protected\components\BackEndController.php
+    protected\controllers\front\SiteController.php
+    protected\controllers\back\SiteController.php
+    protected\models\Content.php
+    protected\models\Banner.php
+
+14c. Reload the homepage.
+     .user.ini can stay active for a few minutes after you delete it. If the page still looks like the changed version, wait about five minutes and reload once.
+
+
+================================================================================
+DONE
+================================================================================
+
+When every step above is finished, the code matches the project as it was before this chat.
+The original site errors can come back, because those errors are what the changes were fixing.
