@@ -1,6 +1,10 @@
-# Large archives / dumps (exceed GitHub's 100 MB file limit)
-*.zip
+# Originals over GitHub's 100 MB limit (pushed as .partNN files instead)
+/backupfile26.7.2026.zip
+/server/backupfile26.7.2026.zip
+/server/uploads.zip
+/server/well-known.zip
+/well-known.zip
 *.rar
 
-# Full DB dump (279 MB, over GitHub limit)
-chattogr_chattogram.sql
+# Full DB dump (279 MB) - repo is public, not pushed
+/chattogr_chattogram.sql
